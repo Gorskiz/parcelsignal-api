@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: parcel
+      POSTGRES_USER: parcel
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD to a random hex value}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./source/backend/tests/schema.sql:/docker-entrypoint-initdb.d/20-base.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "parcel", "-d", "parcel"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  api:
+    build: ./source/backend
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-18081}:8000"
+    environment:
+      PARCELSIGNAL_DATABASE_URL: postgresql://parcel:${DB_PASSWORD}@db/parcel
+      PARCELSIGNAL_SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET to independent random hex}
+      PARCELSIGNAL_CORS_ORIGINS: http://127.0.0.1:5173
+      APP_BASE_URL: http://127.0.0.1:5173
+      PARCELSIGNAL_SECURE_COOKIES: "0"
+      PARCELSIGNAL_DELIVERY_ENABLED: "0"
+volumes:
+  pgdata:
